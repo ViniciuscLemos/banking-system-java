@@ -256,13 +256,22 @@ public class Main {
         System.out.println("\n--- CLOSE ACCOUNT ---");
         Account account = readAccount("Account ID or CPF: ");
         if (account == null) return;
-        System.out.print("Close the account of " + account.getHolder() + "? (y/N): ");
+        // with money still in it, the closing used to stop at an error; now it asks where it goes
+        Account target = null;
+        if (account.getBalance().signum() > 0) {
+            System.out.println("It still has " + Money.format(account.getBalance()) + ".");
+            target = readAccount("Account to move it to (ID or CPF): ");
+            if (target == null) return;
+        }
+        System.out.print("Close the account of " + account.getHolder()
+            + (target == null ? "" : ", moving the balance to " + target.getHolder()) + "? (y/N): ");
         if (!scanner.nextLine().trim().equalsIgnoreCase("y")) {
             System.out.println("Cancelled.");
             return;
         }
         try {
-            service.closeAccount(account.getId());
+            if (target == null) service.closeAccount(account.getId());
+            else service.closeAccount(account.getId(), target.getId());
             System.out.println("Account closed.");
         } catch (RuntimeException e) {
             System.out.println(Colors.red("Error: " + e.getMessage()));

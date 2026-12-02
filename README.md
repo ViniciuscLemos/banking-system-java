@@ -4,7 +4,7 @@
 
 A simple bank that runs in the terminal, written in Java with SQLite (JDBC).
 
-You can open an account, deposit, withdraw, transfer between accounts, see the statement and close an account. The data is saved to a `bank.db` file, so it's still there when you open the program again.
+You can open an account, deposit, withdraw, transfer between accounts, see the statement and close an account (if there's money left in it, it asks which account gets it and moves it in the same step). The data is saved to a `bank.db` file, so it's still there when you open the program again.
 
 ## Running
 

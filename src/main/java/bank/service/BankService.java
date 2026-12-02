@@ -150,6 +150,19 @@ public class BankService {
         return account;
     }
 
+    /**
+     * Moves whatever is left to another account and then closes this one, instead of making
+     * people withdraw it by hand first. The move is a normal transfer, so it shows on both
+     * statements and counts toward the daily limit.
+     */
+    public Account closeAccount(String accountId, String moveBalanceTo) {
+        Account account = findOrThrow(accountId);
+        if (account.getBalance().signum() > 0) {
+            transfer(accountId, moveBalanceTo, account.getBalance(), "account closed");
+        }
+        return closeAccount(accountId);
+    }
+
     public List<Transaction> getStatement(String accountId) {
         findOrThrow(accountId);
         return repo.listStatement(accountId);

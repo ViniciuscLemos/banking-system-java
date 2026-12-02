@@ -149,6 +149,21 @@ class BankServiceTest {
     }
 
     @Test
+    void closingMovesTheBalanceToAnotherAccount() {
+        Account maria = service.openAccount("Maria", CPF_MARIA, Account.AccountType.CHECKING, money("250.40"));
+        Account joao = service.openAccount("João", CPF_JOAO, Account.AccountType.SAVINGS, money("10"));
+        service.closeAccount(maria.getId(), joao.getId());
+
+        assertFalse(service.findById(maria.getId()).orElseThrow().isActive());
+        assertEquals(0, money("260.40").compareTo(service.findById(joao.getId()).orElseThrow().getBalance()));
+        assertTrue(service.getStatement(joao.getId()).stream().anyMatch(t -> t.getDescription().contains("account closed")));
+        // to itself, nothing moves and the account stays open
+        Account ana = service.openAccount("Ana", "390.533.447-05", Account.AccountType.CHECKING, money("5"));
+        assertThrows(IllegalArgumentException.class, () -> service.closeAccount(ana.getId(), ana.getId()));
+        assertTrue(service.findById(ana.getId()).orElseThrow().isActive());
+    }
+
+    @Test
     void closesAccountOnlyWithZeroBalance() {
         Account account = service.openAccount("Maria", CPF_MARIA, Account.AccountType.CHECKING, money("10"));
         assertThrows(IllegalStateException.class, () -> service.closeAccount(account.getId()));
