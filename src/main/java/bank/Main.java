@@ -144,7 +144,18 @@ public class Main {
         System.out.println("\n--- TRANSFER ---");
         Account source = readAccount("Source account (ID or CPF): ");
         if (source == null) return;
-        Account target = readAccount("Target account (ID or CPF): ");
+        // the people it sent money to lately get a number, like the contacts in a banking app
+        List<Account> recent = service.recentTargets(source.getId(), 5);
+        Account target;
+        if (recent.isEmpty()) {
+            target = readAccount("Target account (ID or CPF): ");
+        } else {
+            System.out.println("Sent to lately:");
+            for (int i = 0; i < recent.size(); i++) {
+                System.out.printf("  %d) %s  %s%n", i + 1, recent.get(i).getHolder(), recent.get(i).getId());
+            }
+            target = readAccount("Target account (ID, CPF or a number above): ", recent);
+        }
         if (target == null) return;
         System.out.print("Amount: $");
         BigDecimal amount = readAmount();
@@ -291,9 +302,19 @@ public class Main {
 
     /** Asks for the ID and checks right away that the account exists, before asking the rest. */
     private static Account readAccount(String prompt) {
+        return readAccount(prompt, List.of());
+    }
+
+    /** Same, but "1", "2"... picks from the accounts listed just before. */
+    private static Account readAccount(String prompt, List<Account> numbered) {
         System.out.print(prompt);
         String id = scanner.nextLine().trim();
-        Account account = service.findByIdOrCpf(id).orElse(null);
+        Account account = null;
+        if (id.matches("[1-9]") && Integer.parseInt(id) <= numbered.size()) {
+            account = numbered.get(Integer.parseInt(id) - 1);
+        } else {
+            account = service.findByIdOrCpf(id).orElse(null);
+        }
         if (account == null) {
             System.out.println(Colors.red("Account not found: " + id));
         } else {

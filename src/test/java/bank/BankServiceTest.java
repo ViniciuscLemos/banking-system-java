@@ -219,6 +219,29 @@ class BankServiceTest {
     }
 
     @Test
+    void recentTargetsComeNewestFirstAndOnce() {
+        Account maria = service.openAccount("Maria", CPF_MARIA, Account.AccountType.CHECKING, money("500"));
+        Account joao = service.openAccount("João", CPF_JOAO, Account.AccountType.CHECKING, money("0"));
+        Account ana = service.openAccount("Ana", "39053344705", Account.AccountType.CHECKING, money("0"));
+        assertEquals(List.of(), service.recentTargets(maria.getId(), 5));
+
+        service.transfer(maria.getId(), joao.getId(), money("10"));
+        service.transfer(maria.getId(), ana.getId(), money("10"));
+        service.transfer(maria.getId(), joao.getId(), money("10"));
+        // money that came in doesn't count, only what was sent
+        service.transfer(ana.getId(), maria.getId(), money("5"));
+
+        assertEquals(List.of(joao.getId(), ana.getId()),
+            service.recentTargets(maria.getId(), 5).stream().map(Account::getId).toList());
+        assertEquals(1, service.recentTargets(maria.getId(), 1).size());
+
+        // a closed account isn't offered anymore
+        service.closeAccount(ana.getId(), maria.getId());
+        assertEquals(List.of(joao.getId()),
+            service.recentTargets(maria.getId(), 5).stream().map(Account::getId).toList());
+    }
+
+    @Test
     void holderNameIsTidiedUp() {
         Account maria = service.openAccount("  Maria \t  da   Silva ", CPF_MARIA, Account.AccountType.CHECKING, money("0"));
         assertEquals("Maria da Silva", maria.getHolder());

@@ -168,6 +168,26 @@ public class BankService {
         return repo.listStatement(accountId);
     }
 
+    /**
+     * The accounts this one sent money to lately, most recent first and each once, so the
+     * transfer screen can offer them instead of asking for the ID again. Closed ones are left
+     * out, since a transfer to them would fail anyway.
+     */
+    public List<Account> recentTargets(String accountId, int limit) {
+        java.util.LinkedHashSet<String> ids = new java.util.LinkedHashSet<>();
+        for (Transaction t : getStatement(accountId)) {
+            if (t.getType() == Transaction.TransactionType.TRANSFER_OUT && t.getOtherAccountId() != null) {
+                ids.add(t.getOtherAccountId());
+            }
+        }
+        return ids.stream()
+            .map(this::findById)
+            .flatMap(Optional::stream)
+            .filter(Account::isActive)
+            .limit(limit)
+            .toList();
+    }
+
     /** Only the lines from `from` on, for "the last N days" in the menu. */
     public static List<Transaction> since(List<Transaction> statement, LocalDateTime from) {
         return statement.stream().filter(t -> !t.getCreatedAt().isBefore(from)).toList();
