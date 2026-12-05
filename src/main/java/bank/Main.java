@@ -223,12 +223,27 @@ public class Main {
                 BankService.Totals totals = BankService.totals(statement);
                 System.out.println("Money in:  " + Colors.green(Money.format(totals.moneyIn())));
                 System.out.println("Money out: " + Colors.red(Money.format(totals.moneyOut())));
+                printMonths(BankService.byMonth(statement));
             }
             System.out.println("Current balance: " + Money.format(account.getBalance()));
             System.out.println("Can still take out today: " + Money.format(service.availableToday(account.getId())));
             if (!statement.isEmpty()) saveStatement(account, statement);
         } catch (RuntimeException e) {
             System.out.println(Colors.red("Error: " + e.getMessage()));
+        }
+    }
+
+    /** Only when the statement covers more than one month; with one, it would repeat the totals above. */
+    private static void printMonths(List<BankService.Month> months) {
+        if (months.size() < 2) return;
+        System.out.println("\nBy month:");
+        for (BankService.Month m : months) {
+            BigDecimal net = m.net();
+            String sign = net.signum() < 0 ? "-" : "+";
+            String netText = sign + Money.format(net.abs());
+            System.out.printf("  %s   in %12s   out %12s   %s%n", m.month(),
+                Money.format(m.moneyIn()), Money.format(m.moneyOut()),
+                net.signum() < 0 ? Colors.red(netText) : Colors.green(netText));
         }
     }
 

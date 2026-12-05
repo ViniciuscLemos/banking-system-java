@@ -291,6 +291,27 @@ class BankServiceTest {
     }
 
     @Test
+    void statementByMonth() {
+        java.time.LocalDateTime nov = java.time.LocalDateTime.of(2026, 11, 20, 9, 0);
+        java.time.LocalDateTime dec = java.time.LocalDateTime.of(2026, 12, 2, 9, 0);
+        List<Transaction> statement = List.of(
+            new Transaction("1", "A", null, Transaction.TransactionType.DEPOSIT, money("100"), money("100"), "pay", nov),
+            new Transaction("2", "A", "B", Transaction.TransactionType.TRANSFER_OUT, money("30"), money("70"), "rent", nov.plusDays(1)),
+            new Transaction("3", "A", null, Transaction.TransactionType.WITHDRAWAL, money("80"), money("-10"), "cash", dec),
+            new Transaction("4", "A", "B", Transaction.TransactionType.TRANSFER_IN, money("10"), money("0"), "back", dec.plusDays(1))
+        );
+        List<BankService.Month> months = BankService.byMonth(statement);
+        // newest first, each with its own in and out
+        assertEquals(List.of(java.time.YearMonth.of(2026, 12), java.time.YearMonth.of(2026, 11)),
+            months.stream().map(BankService.Month::month).toList());
+        assertEquals(money("10.00"), months.get(0).moneyIn());
+        assertEquals(money("80.00"), months.get(0).moneyOut());
+        assertEquals(money("-70.00"), months.get(0).net());
+        assertEquals(money("70.00"), months.get(1).net());
+        assertTrue(BankService.byMonth(List.of()).isEmpty());
+    }
+
+    @Test
     void findsAccountByIdOrCpf() {
         Account maria = service.openAccount("Maria", CPF_MARIA, Account.AccountType.CHECKING, money("0"));
         assertEquals(maria.getId(), service.findByIdOrCpf(maria.getId().toLowerCase()).orElseThrow().getId());

@@ -260,6 +260,29 @@ public class BankService {
         return new Totals(in, out);
     }
 
+    public record Month(java.time.YearMonth month, BigDecimal moneyIn, BigDecimal moneyOut) {
+        public BigDecimal net() {
+            return moneyIn.subtract(moneyOut);
+        }
+    }
+
+    /**
+     * The same totals split by month, newest first, to see which month the money went. Months
+     * without any line are left out instead of showing as zero.
+     */
+    public static List<Month> byMonth(List<Transaction> statement) {
+        java.util.Map<java.time.YearMonth, List<Transaction>> months = new java.util.TreeMap<>(java.util.Comparator.reverseOrder());
+        for (Transaction t : statement) {
+            months.computeIfAbsent(java.time.YearMonth.from(t.getCreatedAt()), m -> new java.util.ArrayList<>()).add(t);
+        }
+        return months.entrySet().stream()
+            .map(e -> {
+                Totals totals = totals(e.getValue());
+                return new Month(e.getKey(), totals.moneyIn(), totals.moneyOut());
+            })
+            .toList();
+    }
+
     public List<Account> listAccounts() {
         return repo.listAll();
     }
