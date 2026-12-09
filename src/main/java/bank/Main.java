@@ -106,7 +106,7 @@ public class Main {
 
     private static void makeDeposit() {
         System.out.println("\n--- DEPOSIT ---");
-        Account target = readAccount("Account ID or CPF: ");
+        Account target = readAccount("Account (ID, CPF or name): ");
         if (target == null) return;
         String id = target.getId();
         System.out.print("Amount: $");
@@ -125,7 +125,7 @@ public class Main {
 
     private static void makeWithdrawal() {
         System.out.println("\n--- WITHDRAW ---");
-        Account target = readAccount("Account ID or CPF: ");
+        Account target = readAccount("Account (ID, CPF or name): ");
         if (target == null) return;
         String id = target.getId();
         System.out.print("Amount: $");
@@ -142,13 +142,13 @@ public class Main {
 
     private static void makeTransfer() {
         System.out.println("\n--- TRANSFER ---");
-        Account source = readAccount("Source account (ID or CPF): ");
+        Account source = readAccount("Source account (ID, CPF or name): ");
         if (source == null) return;
         // the people it sent money to lately get a number, like the contacts in a banking app
         List<Account> recent = service.recentTargets(source.getId(), 5);
         Account target;
         if (recent.isEmpty()) {
-            target = readAccount("Target account (ID or CPF): ");
+            target = readAccount("Target account (ID, CPF or name): ");
         } else {
             System.out.println("Sent to lately:");
             for (int i = 0; i < recent.size(); i++) {
@@ -181,7 +181,7 @@ public class Main {
 
     private static void showStatement() {
         System.out.println("\n--- STATEMENT ---");
-        Account account = readAccount("Account ID or CPF: ");
+        Account account = readAccount("Account (ID, CPF or name): ");
         if (account == null) return;
 
         try {
@@ -280,13 +280,13 @@ public class Main {
 
     private static void closeAccount() {
         System.out.println("\n--- CLOSE ACCOUNT ---");
-        Account account = readAccount("Account ID or CPF: ");
+        Account account = readAccount("Account (ID, CPF or name): ");
         if (account == null) return;
         // with money still in it, the closing used to stop at an error; now it asks where it goes
         Account target = null;
         if (account.getBalance().signum() > 0) {
             System.out.println("It still has " + Money.format(account.getBalance()) + ".");
-            target = readAccount("Account to move it to (ID or CPF): ");
+            target = readAccount("Account to move it to (ID, CPF or name): ");
             if (target == null) return;
         }
         System.out.print("Close the account of " + account.getHolder()
@@ -330,12 +330,31 @@ public class Main {
         } else {
             account = service.findByIdOrCpf(id).orElse(null);
         }
+        if (account == null && id.matches(".*\\p{L}.*")) {
+            account = pickByName(id);
+        }
         if (account == null) {
             System.out.println(Colors.red("Account not found: " + id));
         } else {
             System.out.println("  " + account.getHolder() + (account.isActive() ? "" : " (closed)"));
         }
         return account;
+    }
+
+    /** Part of the holder's name: one match is the account, more than one asks which. */
+    private static Account pickByName(String text) {
+        List<Account> found = service.findByName(text);
+        if (found.size() <= 1) return found.isEmpty() ? null : found.get(0);
+        for (int i = 0; i < Math.min(found.size(), 9); i++) {
+            Account a = found.get(i);
+            System.out.println("  " + (i + 1) + ". " + a.getHolder() + "  " + a.getId());
+        }
+        System.out.print("Which one? ");
+        String pick = scanner.nextLine().trim();
+        if (pick.matches("[1-9]") && Integer.parseInt(pick) <= Math.min(found.size(), 9)) {
+            return found.get(Integer.parseInt(pick) - 1);
+        }
+        return null;
     }
 
     /** Reads an amount. Returns null (and says so) if the text isn't a number. */

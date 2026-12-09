@@ -301,6 +301,19 @@ public class BankService {
         return repo.findByCpf(Cpf.clean(clean));
     }
 
+    /**
+     * Open accounts whose holder has the text in the name, ignoring accents and case, so
+     * "joao" finds João. Two letters at least, or "a" would match half the bank.
+     */
+    public List<Account> findByName(String text) {
+        String wanted = folded(text);
+        if (wanted.length() < 2) return List.of();
+        return repo.listAll().stream()
+            .filter(Account::isActive)
+            .filter(a -> folded(a.getHolder()).contains(wanted))
+            .toList();
+    }
+
     public BigDecimal totalBalance() {
         return listAccounts().stream()
             .filter(Account::isActive)

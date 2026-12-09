@@ -321,6 +321,19 @@ class BankServiceTest {
     }
 
     @Test
+    void findsOpenAccountsByPartOfTheName() {
+        Account maria = service.openAccount("Maria Souza", CPF_MARIA, Account.AccountType.CHECKING, money("0"));
+        Account joao = service.openAccount("João Souza", CPF_JOAO, Account.AccountType.SAVINGS, money("0"));
+        assertEquals(List.of(joao.getId()), service.findByName("joao").stream().map(Account::getId).toList());
+        assertEquals(List.of(maria.getId()), service.findByName(" MARIA ").stream().map(Account::getId).toList());
+        assertEquals(2, service.findByName("souza").size());
+        // one letter matches too much, and a closed account isn't offered
+        assertTrue(service.findByName("a").isEmpty());
+        service.closeAccount(joao.getId());
+        assertEquals(List.of(maria.getId()), service.findByName("souza").stream().map(Account::getId).toList());
+    }
+
+    @Test
     void withdrawalsAndTransfersShareTheDailyLimit() {
         Account maria = service.openAccount("Maria", CPF_MARIA, Account.AccountType.CHECKING, money("10000"));
         Account joao = service.openAccount("João", CPF_JOAO, Account.AccountType.CHECKING, money("0"));
