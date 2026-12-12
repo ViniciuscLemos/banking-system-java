@@ -291,6 +291,26 @@ class BankServiceTest {
     }
 
     @Test
+    void whereTheTransfersWent() {
+        java.time.LocalDateTime day = java.time.LocalDateTime.of(2026, 12, 1, 9, 0);
+        List<Transaction> statement = List.of(
+            new Transaction("1", "A", "B", Transaction.TransactionType.TRANSFER_OUT, money("50"), money("950"), "lunch", day),
+            new Transaction("2", "A", "C", Transaction.TransactionType.TRANSFER_OUT, money("1200"), money("-250"), "rent", day),
+            new Transaction("3", "A", "B", Transaction.TransactionType.TRANSFER_OUT, money("30"), money("920"), "uber", day),
+            new Transaction("4", "A", "D", Transaction.TransactionType.TRANSFER_IN, money("5000"), money("5000"), "salary", day),
+            new Transaction("5", "A", null, Transaction.TransactionType.WITHDRAWAL, money("300"), money("620"), "cash", day),
+            new Transaction("6", "A", "E", Transaction.TransactionType.TRANSFER_OUT, money("80"), money("540"), "gift", day)
+        );
+        List<BankService.Recipient> top = BankService.topRecipients(statement, 3);
+        // money in and cash out don't count; B and E tie at 80, B was sent twice
+        assertEquals(List.of("C", "B", "E"), top.stream().map(BankService.Recipient::accountId).toList());
+        assertEquals(money("80.00"), top.get(1).total());
+        assertEquals(2, top.get(1).count());
+        assertEquals(1, BankService.topRecipients(statement, 1).size());
+        assertTrue(BankService.topRecipients(statement.subList(3, 5), 3).isEmpty());
+    }
+
+    @Test
     void statementByMonth() {
         java.time.LocalDateTime nov = java.time.LocalDateTime.of(2026, 11, 20, 9, 0);
         java.time.LocalDateTime dec = java.time.LocalDateTime.of(2026, 12, 2, 9, 0);

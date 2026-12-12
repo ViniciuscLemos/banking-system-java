@@ -283,6 +283,26 @@ public class BankService {
             .toList();
     }
 
+    public record Recipient(String accountId, BigDecimal total, int count) {}
+
+    /**
+     * Where the transfers in the statement went, the most money first: the "where does it all
+     * go" question the totals don't answer. Only transfers out, since deposits and
+     * withdrawals have no other account. A tie in money goes to the one sent more often.
+     */
+    public static List<Recipient> topRecipients(List<Transaction> statement, int limit) {
+        java.util.Map<String, Recipient> byAccount = new java.util.LinkedHashMap<>();
+        for (Transaction t : statement) {
+            if (t.getType() != Transaction.TransactionType.TRANSFER_OUT || t.getOtherAccountId() == null) continue;
+            byAccount.merge(t.getOtherAccountId(), new Recipient(t.getOtherAccountId(), t.getAmount(), 1),
+                (a, b) -> new Recipient(a.accountId(), a.total().add(b.total()), a.count() + b.count()));
+        }
+        return byAccount.values().stream()
+            .sorted(java.util.Comparator.comparing(Recipient::total).thenComparingInt(Recipient::count).reversed())
+            .limit(limit)
+            .toList();
+    }
+
     public List<Account> listAccounts() {
         return repo.listAll();
     }

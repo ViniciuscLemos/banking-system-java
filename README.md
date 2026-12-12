@@ -25,7 +25,7 @@ mvn test
 
 ## What it looks like
 
-A withdrawal, a typo in the amount and the statement, with money in shown in green and money out in red (and the total of each at the bottom, split by month when the statement covers more than one, so you can see which month the money went). It also asks if you want only the last N days or only the lines with some text ("rent" finds every rent transfer, accents and case don't matter), and at the end it can save the statement as a CSV that opens straight in a spreadsheet (plain numbers, money out negative):
+A withdrawal, a typo in the amount and the statement, with money in shown in green and money out in red (and the total of each at the bottom, split by month when the statement covers more than one, so you can see which month the money went, and the three people who got the most of the transfers, by name, with how much and how many times). It also asks if you want only the last N days or only the lines with some text ("rent" finds every rent transfer, accents and case don't matter), and at the end it can save the statement as a CSV that opens straight in a spreadsheet (plain numbers, money out negative):
 
 ![A withdrawal, an invalid amount and the statement in the terminal](docs/screenshot.png)
 

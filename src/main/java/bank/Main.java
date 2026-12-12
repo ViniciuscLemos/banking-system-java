@@ -224,6 +224,7 @@ public class Main {
                 System.out.println("Money in:  " + Colors.green(Money.format(totals.moneyIn())));
                 System.out.println("Money out: " + Colors.red(Money.format(totals.moneyOut())));
                 printMonths(BankService.byMonth(statement));
+                printRecipients(BankService.topRecipients(statement, 3));
             }
             System.out.println("Current balance: " + Money.format(account.getBalance()));
             System.out.println("Can still take out today: " + Money.format(service.availableToday(account.getId())));
@@ -244,6 +245,17 @@ public class Main {
             System.out.printf("  %s   in %12s   out %12s   %s%n", m.month(),
                 Money.format(m.moneyIn()), Money.format(m.moneyOut()),
                 net.signum() < 0 ? Colors.red(netText) : Colors.green(netText));
+        }
+    }
+
+    /** Who got the most of the transfers in the statement, by name, since the IDs say nothing. */
+    private static void printRecipients(List<BankService.Recipient> recipients) {
+        if (recipients.isEmpty()) return;
+        System.out.println("\nTransfers went mostly to:");
+        for (BankService.Recipient r : recipients) {
+            String who = service.findById(r.accountId()).map(Account::getHolder).orElse("a closed account");
+            System.out.printf("  %-24s %12s  (%d %s)%n", who, Money.format(r.total()), r.count(),
+                r.count() == 1 ? "transfer" : "transfers");
         }
     }
 
