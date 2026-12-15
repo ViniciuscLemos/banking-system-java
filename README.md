@@ -35,6 +35,8 @@ Opening an account (the CPF check digits are validated, so a made-up number is r
 
 Wherever it asks for the account you can type the ID, the CPF (with or without the dots) or part of the holder's name, since nobody remembers an ID like `B9117A50`. A name that fits more than one open account lists them with a number to pick (`joao` finds João, accents and case don't matter). Right after that, the program shows whose account it is. If you get the ID wrong, you find out right away, not after typing the amount. And the transfer only happens after you confirm seeing the name of who's getting the money. It can also take a note, like "rent", that shows up on both statements. The people the account sent money to lately are listed with a number, so the second transfer to the same person is just typing `1`.
 
+"Balance on a date" answers how much the account had at the end of a given day (`2026-12-01` or `01/12/2026`), from the balance after the last line up to then, and how much it changed since. Useful when the month doesn't add up or a bill comes back.
+
 On Windows, if accented names look weird in the terminal, run `chcp 65001` first.
 
 The colors only show up in a real terminal, so `java -jar banking-system.jar > out.txt` gives a clean file. Set `NO_COLOR=1` to turn them off or `FORCE_COLOR=1` to keep them when piping.

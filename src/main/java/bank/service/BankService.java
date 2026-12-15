@@ -283,6 +283,32 @@ public class BankService {
             .toList();
     }
 
+    /**
+     * What the account had at the end of that day: the balance after its last line up to
+     * then. "How much did I have on the 1st?" is the question when a bill comes back or the
+     * month doesn't add up. Empty when the account had no line yet by that day.
+     */
+    public static Optional<BigDecimal> balanceOn(List<Transaction> statement, java.time.LocalDate day) {
+        LocalDateTime end = day.plusDays(1).atStartOfDay();
+        return statement.stream()
+            .filter(t -> t.getCreatedAt().isBefore(end))
+            .max(java.util.Comparator.comparing(Transaction::getCreatedAt))
+            .map(Transaction::getBalanceAfter);
+    }
+
+    private static final java.time.format.DateTimeFormatter BR_DATE =
+        java.time.format.DateTimeFormatter.ofPattern("d/M/uuuu").withResolverStyle(java.time.format.ResolverStyle.STRICT);
+
+    /** "2026-12-01" or the Brazilian "1/12/2026"; empty for anything else, 31/02 included. */
+    public static Optional<java.time.LocalDate> parseDay(String text) {
+        String day = text == null ? "" : text.trim();
+        try {
+            return Optional.of(day.contains("/") ? java.time.LocalDate.parse(day, BR_DATE) : java.time.LocalDate.parse(day));
+        } catch (java.time.format.DateTimeParseException e) {
+            return Optional.empty();
+        }
+    }
+
     public record Recipient(String accountId, BigDecimal total, int count) {}
 
     /**

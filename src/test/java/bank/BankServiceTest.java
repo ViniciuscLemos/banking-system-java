@@ -311,6 +311,34 @@ class BankServiceTest {
     }
 
     @Test
+    void balanceAtTheEndOfADay() {
+        java.time.LocalDateTime nov = java.time.LocalDateTime.of(2026, 11, 20, 9, 0);
+        List<Transaction> statement = List.of(
+            new Transaction("1", "A", null, Transaction.TransactionType.DEPOSIT, money("100"), money("100"), "pay", nov),
+            new Transaction("2", "A", "B", Transaction.TransactionType.TRANSFER_OUT, money("30"), money("70"), "rent", nov.plusHours(5)),
+            new Transaction("3", "A", null, Transaction.TransactionType.WITHDRAWAL, money("20"), money("50"), "cash", nov.plusDays(3))
+        );
+        // the last line of the day counts, and a quiet day keeps the one before it
+        assertEquals(money("70.00"), BankService.balanceOn(statement, java.time.LocalDate.of(2026, 11, 20)).orElseThrow());
+        assertEquals(money("70.00"), BankService.balanceOn(statement, java.time.LocalDate.of(2026, 11, 22)).orElseThrow());
+        assertEquals(money("50.00"), BankService.balanceOn(statement, java.time.LocalDate.of(2026, 12, 31)).orElseThrow());
+        assertTrue(BankService.balanceOn(statement, java.time.LocalDate.of(2026, 11, 19)).isEmpty());
+        // newest first, the way the statement comes from the database, gives the same
+        assertEquals(money("70.00"), BankService.balanceOn(List.of(statement.get(2), statement.get(1), statement.get(0)), java.time.LocalDate.of(2026, 11, 21)).orElseThrow());
+    }
+
+    @Test
+    void readsADayBothWays() {
+        assertEquals(java.time.LocalDate.of(2026, 12, 1), BankService.parseDay("2026-12-01").orElseThrow());
+        assertEquals(java.time.LocalDate.of(2026, 12, 1), BankService.parseDay(" 01/12/2026 ").orElseThrow());
+        assertEquals(java.time.LocalDate.of(2026, 12, 1), BankService.parseDay("1/12/2026").orElseThrow());
+        assertTrue(BankService.parseDay("31/02/2026").isEmpty());
+        assertTrue(BankService.parseDay("yesterday").isEmpty());
+        assertTrue(BankService.parseDay("").isEmpty());
+        assertTrue(BankService.parseDay(null).isEmpty());
+    }
+
+    @Test
     void statementByMonth() {
         java.time.LocalDateTime nov = java.time.LocalDateTime.of(2026, 11, 20, 9, 0);
         java.time.LocalDateTime dec = java.time.LocalDateTime.of(2026, 12, 2, 9, 0);

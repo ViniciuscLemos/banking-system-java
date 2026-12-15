@@ -46,6 +46,7 @@ public class Main {
                     case "5" -> showStatement();
                     case "6" -> listAccounts();
                     case "7" -> closeAccount();
+                    case "8" -> showBalanceOn();
                     case "0" -> {
                         System.out.println("\nShutting down. Bye!");
                         running = false;
@@ -73,6 +74,7 @@ public class Main {
         System.out.println("5. Statement");
         System.out.println("6. List accounts");
         System.out.println("7. Close account");
+        System.out.println("8. Balance on a date");
         System.out.println("0. Quit");
         System.out.print("\nChoose: ");
     }
@@ -287,6 +289,40 @@ public class Main {
         } else {
             accounts.forEach(a -> System.out.println("  " + a));
             System.out.println("\nTotal balance in active accounts: " + Money.format(service.totalBalance()));
+        }
+    }
+
+    private static void showBalanceOn() {
+        System.out.println("\n--- BALANCE ON A DATE ---");
+        Account account = readAccount("Account (ID, CPF or name): ");
+        if (account == null) return;
+        System.out.print("Date (2026-12-01 or 01/12/2026): ");
+        String text = scanner.nextLine();
+        java.time.LocalDate day = BankService.parseDay(text).orElse(null);
+        if (day == null) {
+            System.out.println(Colors.red("Invalid date: \"" + text.trim() + "\". Cancelled."));
+            return;
+        }
+        if (day.isAfter(java.time.LocalDate.now())) {
+            System.out.println(Colors.red("That day hasn't come yet. Current balance: " + Money.format(account.getBalance())));
+            return;
+        }
+        try {
+            List<Transaction> statement = service.getStatement(account.getId());
+            java.util.Optional<BigDecimal> balance = BankService.balanceOn(statement, day);
+            if (balance.isEmpty()) {
+                System.out.println("No movement in this account by " + day + ", so " + Money.format(BigDecimal.ZERO) + ".");
+                return;
+            }
+            System.out.println("At the end of " + day + ": " + Money.format(balance.get()));
+            BigDecimal change = account.getBalance().subtract(balance.get());
+            if (change.signum() != 0) {
+                String text2 = (change.signum() > 0 ? "+" : "-") + Money.format(change.abs()) + " since then";
+                System.out.println("Now: " + Money.format(account.getBalance()) + " ("
+                    + (change.signum() > 0 ? Colors.green(text2) : Colors.red(text2)) + ")");
+            }
+        } catch (RuntimeException e) {
+            System.out.println(Colors.red("Error: " + e.getMessage()));
         }
     }
 
