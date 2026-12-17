@@ -112,6 +112,18 @@ public class BankRepository {
         }
     }
 
+    public void updateHolder(String id, String holder) {
+        try (PreparedStatement ps = conn.prepareStatement("UPDATE accounts SET holder = ? WHERE id = ?")) {
+            ps.setString(1, holder);
+            ps.setString(2, id);
+            if (ps.executeUpdate() != 1) {
+                throw new IllegalStateException("Account not found to update: " + id);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Error updating account: " + e.getMessage(), e);
+        }
+    }
+
     public Optional<Account> findById(String id) {
         return findOne("SELECT * FROM accounts WHERE id = ?", id);
     }

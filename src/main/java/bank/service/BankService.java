@@ -27,9 +27,7 @@ public class BankService {
     }
 
     public Account openAccount(String holder, String cpf, Account.AccountType type, BigDecimal deposit) {
-        if (holder == null || holder.isBlank()) {
-            throw new IllegalArgumentException("Account holder name is required");
-        }
+        String name = tidyName(holder);
         String cleanCpf = Cpf.clean(cpf);
         if (!Cpf.isValid(cleanCpf)) {
             throw new IllegalArgumentException("Invalid CPF");
@@ -42,12 +40,6 @@ public class BankService {
             throw new IllegalStateException("There's already an account with this CPF");
         }
 
-        // "maria  silva " typed in a hurry is saved as "maria silva", so the list and the
-        // statement don't show odd gaps
-        String name = holder.trim().replaceAll("\\s+", " ");
-        if (name.length() > 100) {
-            throw new IllegalArgumentException("Account holder name can have at most 100 characters");
-        }
         Account account = new Account(name, cleanCpf, type, deposit);
 
         return repo.inTransaction(() -> {
@@ -141,6 +133,37 @@ public class BankService {
             ));
             return null;
         });
+    }
+
+    /**
+     * Fixes the holder's name: a typo when the account was opened, or a name that changed
+     * (after a marriage, for example). The same rules as when opening. Statement lines
+     * already written keep the name they had, like a printed statement would.
+     */
+    public Account renameHolder(String accountId, String newName) {
+        Account account = findOrThrow(accountId);
+        if (!account.isActive()) {
+            throw new IllegalStateException("This account is closed");
+        }
+        String name = tidyName(newName);
+        if (name.equals(account.getHolder())) {
+            throw new IllegalArgumentException("That's already the name on the account");
+        }
+        repo.updateHolder(accountId, name);
+        return findOrThrow(accountId);
+    }
+
+    // "maria  silva " typed in a hurry is saved as "maria silva", so the list and the
+    // statement don't show odd gaps
+    private static String tidyName(String holder) {
+        if (holder == null || holder.isBlank()) {
+            throw new IllegalArgumentException("Account holder name is required");
+        }
+        String name = holder.trim().replaceAll("\\s+", " ");
+        if (name.length() > 100) {
+            throw new IllegalArgumentException("Account holder name can have at most 100 characters");
+        }
+        return name;
     }
 
     public Account closeAccount(String accountId) {

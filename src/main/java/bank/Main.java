@@ -47,6 +47,7 @@ public class Main {
                     case "6" -> listAccounts();
                     case "7" -> closeAccount();
                     case "8" -> showBalanceOn();
+                    case "9" -> renameHolder();
                     case "0" -> {
                         System.out.println("\nShutting down. Bye!");
                         running = false;
@@ -75,6 +76,7 @@ public class Main {
         System.out.println("6. List accounts");
         System.out.println("7. Close account");
         System.out.println("8. Balance on a date");
+        System.out.println("9. Fix the holder's name");
         System.out.println("0. Quit");
         System.out.print("\nChoose: ");
     }
@@ -321,6 +323,25 @@ public class Main {
                 System.out.println("Now: " + Money.format(account.getBalance()) + " ("
                     + (change.signum() > 0 ? Colors.green(text2) : Colors.red(text2)) + ")");
             }
+        } catch (RuntimeException e) {
+            System.out.println(Colors.red("Error: " + e.getMessage()));
+        }
+    }
+
+    private static void renameHolder() {
+        System.out.println("\n--- FIX THE HOLDER'S NAME ---");
+        Account account = readAccount("Account (ID, CPF or name): ");
+        if (account == null) return;
+        System.out.print("New name (now \"" + account.getHolder() + "\", Enter keeps it): ");
+        String name = scanner.nextLine();
+        if (name.isBlank()) {
+            System.out.println("Nothing changed.");
+            return;
+        }
+        try {
+            Account renamed = service.renameHolder(account.getId(), name);
+            System.out.println("Done: " + account.getHolder() + " -> " + renamed.getHolder());
+            System.out.println("Old statement lines keep the name they were written with.");
         } catch (RuntimeException e) {
             System.out.println(Colors.red("Error: " + e.getMessage()));
         }

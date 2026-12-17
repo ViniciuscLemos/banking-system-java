@@ -37,6 +37,8 @@ Wherever it asks for the account you can type the ID, the CPF (with or without t
 
 "Balance on a date" answers how much the account had at the end of a given day (`2026-12-01` or `01/12/2026`), from the balance after the last line up to then, and how much it changed since. Useful when the month doesn't add up or a bill comes back.
 
+"Fix the holder's name" is for the typo made when the account was opened, or a name that changed after a marriage. The same rules as opening (no blank name, extra spaces taken out), only for open accounts, and the statement lines already written keep the name they had, like a printed statement would.
+
 On Windows, if accented names look weird in the terminal, run `chcp 65001` first.
 
 The colors only show up in a real terminal, so `java -jar banking-system.jar > out.txt` gives a clean file. Set `NO_COLOR=1` to turn them off or `FORCE_COLOR=1` to keep them when piping.

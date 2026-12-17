@@ -250,6 +250,27 @@ class BankServiceTest {
     }
 
     @Test
+    void holderNameCanBeFixedLater() {
+        Account maria = service.openAccount("Maria Slva", CPF_MARIA, Account.AccountType.CHECKING, money("100"));
+        Account renamed = service.renameHolder(maria.getId(), "  Maria   Silva Souza ");
+        assertEquals("Maria Silva Souza", renamed.getHolder());
+        assertEquals("Maria Silva Souza", service.findById(maria.getId()).orElseThrow().getHolder());
+        // the money and the CPF stay as they were, and the new name is found by search
+        assertEquals(0, money("100").compareTo(renamed.getBalance()));
+        assertEquals(CPF_MARIA, renamed.getCpf());
+        assertEquals(List.of(maria.getId()), service.findByName("souza").stream().map(Account::getId).toList());
+
+        assertThrows(IllegalArgumentException.class, () -> service.renameHolder(maria.getId(), "   "));
+        assertThrows(IllegalArgumentException.class, () -> service.renameHolder(maria.getId(), "x".repeat(101)));
+        assertThrows(IllegalArgumentException.class, () -> service.renameHolder(maria.getId(), "Maria Silva Souza"));
+        assertThrows(IllegalArgumentException.class, () -> service.renameHolder("NOPE1234", "Someone"));
+
+        Account joao = service.openAccount("Joao", CPF_JOAO, Account.AccountType.CHECKING, money("0"));
+        service.closeAccount(joao.getId());
+        assertThrows(IllegalStateException.class, () -> service.renameHolder(joao.getId(), "João Souza"));
+    }
+
+    @Test
     void statementAsCsv() {
         java.time.LocalDateTime day = java.time.LocalDateTime.of(2026, 11, 10, 9, 30, 15, 123_000_000);
         List<Transaction> statement = List.of(
