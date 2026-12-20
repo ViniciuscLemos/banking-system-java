@@ -39,6 +39,8 @@ Wherever it asks for the account you can type the ID, the CPF (with or without t
 
 "Fix the holder's name" is for the typo made when the account was opened, or a name that changed after a marriage. The same rules as opening (no blank name, extra spaces taken out), only for open accounts, and the statement lines already written keep the name they had, like a printed statement would.
 
+"Accounts with no movement" lists the open accounts where no money came in or went out in the last 90 days (or however many you type), the one quiet the longest first, with the balance and the day of the last movement. An account that never moved counts from the day it was opened. Banks keep an eye on these dormant accounts, and the total at the bottom says how much money is just sitting there.
+
 On Windows, if accented names look weird in the terminal, run `chcp 65001` first.
 
 The colors only show up in a real terminal, so `java -jar banking-system.jar > out.txt` gives a clean file. Set `NO_COLOR=1` to turn them off or `FORCE_COLOR=1` to keep them when piping.

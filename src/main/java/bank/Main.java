@@ -48,6 +48,7 @@ public class Main {
                     case "7" -> closeAccount();
                     case "8" -> showBalanceOn();
                     case "9" -> renameHolder();
+                    case "10" -> showQuietAccounts();
                     case "0" -> {
                         System.out.println("\nShutting down. Bye!");
                         running = false;
@@ -77,6 +78,7 @@ public class Main {
         System.out.println("7. Close account");
         System.out.println("8. Balance on a date");
         System.out.println("9. Fix the holder's name");
+        System.out.println("10. Accounts with no movement");
         System.out.println("0. Quit");
         System.out.print("\nChoose: ");
     }
@@ -326,6 +328,38 @@ public class Main {
         } catch (RuntimeException e) {
             System.out.println(Colors.red("Error: " + e.getMessage()));
         }
+    }
+
+    private static void showQuietAccounts() {
+        System.out.println("\n--- ACCOUNTS WITH NO MOVEMENT ---");
+        System.out.print("For how many days? (Enter for 90): ");
+        String text = scanner.nextLine().trim();
+        int days;
+        try {
+            days = text.isEmpty() ? 90 : Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            days = -1;
+        }
+        if (days < 1 || days > 3650) {
+            System.out.println(Colors.red("Type a number of days from 1 to 3650. Cancelled."));
+            return;
+        }
+        java.time.LocalDate today = java.time.LocalDate.now();
+        List<BankService.Quiet> quiet = service.quietSince(today.minusDays(days).atStartOfDay());
+        if (quiet.isEmpty()) {
+            System.out.println("Every open account had some movement in the last " + days + " days.");
+            return;
+        }
+        BigDecimal parked = BigDecimal.ZERO;
+        for (BankService.Quiet q : quiet) {
+            Account a = q.account();
+            parked = parked.add(a.getBalance());
+            System.out.printf("  %s  %-20s %12s   last movement %s (%d days ago)%n",
+                a.getId(), a.getHolder(), Money.format(a.getBalance()),
+                q.lastMove().toLocalDate(), q.daysQuiet(today));
+        }
+        System.out.println("\n" + quiet.size() + (quiet.size() == 1 ? " account" : " accounts")
+            + " holding " + Money.format(parked) + " in total.");
     }
 
     private static void renameHolder() {

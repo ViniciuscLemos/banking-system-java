@@ -425,4 +425,30 @@ class BankServiceTest {
         // the other account has its own limit
         service.withdraw(joao.getId(), money("1500"), null);
     }
+
+    @Test
+    void listsAccountsWithNoMovementSinceADay() throws SQLException {
+        Account maria = service.openAccount("Maria", CPF_MARIA, Account.AccountType.CHECKING, money("100"));
+        Account joao = service.openAccount("Joao", CPF_JOAO, Account.AccountType.SAVINGS, BigDecimal.ZERO);
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+
+        // nothing is quiet since an hour ago, everything is quiet since tomorrow
+        assertTrue(service.quietSince(now.minusHours(1)).isEmpty());
+        assertEquals(2, service.quietSince(now.plusDays(1)).size());
+
+        // Maria's money last moved 200 days ago, Joao (never moved) opened 100 days ago
+        try (java.sql.Statement st = conn.createStatement()) {
+            st.executeUpdate("UPDATE transactions SET created_at = '" + now.minusDays(200) + "' WHERE account_id = '" + maria.getId() + "'");
+            st.executeUpdate("UPDATE accounts SET created_at = '" + now.minusDays(100) + "' WHERE id = '" + joao.getId() + "'");
+        }
+        List<BankService.Quiet> quiet = service.quietSince(now.minusDays(90));
+        assertEquals(List.of(maria.getId(), joao.getId()), quiet.stream().map(q -> q.account().getId()).toList());
+        assertEquals(200, quiet.get(0).daysQuiet(now.toLocalDate()));
+        assertEquals(1, service.quietSince(now.minusDays(150)).size());
+
+        // a deposit wakes Maria's account up, and a closed account isn't listed
+        service.deposit(maria.getId(), money("10"), null);
+        service.closeAccount(joao.getId());
+        assertTrue(service.quietSince(now.minusDays(90)).isEmpty());
+    }
 }

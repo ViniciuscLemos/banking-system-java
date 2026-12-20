@@ -352,6 +352,32 @@ public class BankService {
             .toList();
     }
 
+    /** An open account and the day money last moved in it (or the day it was opened). */
+    public record Quiet(Account account, LocalDateTime lastMove) {
+        public long daysQuiet(LocalDate today) {
+            return java.time.temporal.ChronoUnit.DAYS.between(lastMove.toLocalDate(), today);
+        }
+    }
+
+    /**
+     * Open accounts with no deposit, withdrawal or transfer since `cutoff`, the one quiet the
+     * longest first. An account that never moved counts from the day it was opened, so a
+     * new one isn't listed the day after. Banks call these dormant and check on them.
+     */
+    public List<Quiet> quietSince(LocalDateTime cutoff) {
+        return listAccounts().stream()
+            .filter(Account::isActive)
+            .map(a -> {
+                List<Transaction> statement = repo.listStatement(a.getId());
+                // the statement comes newest first
+                LocalDateTime last = statement.isEmpty() ? a.getCreatedAt() : statement.get(0).getCreatedAt();
+                return new Quiet(a, last);
+            })
+            .filter(q -> q.lastMove().isBefore(cutoff))
+            .sorted(java.util.Comparator.comparing(Quiet::lastMove))
+            .toList();
+    }
+
     public List<Account> listAccounts() {
         return repo.listAll();
     }
