@@ -169,6 +169,9 @@ public class Main {
         System.out.print("Note for the statement, like \"rent\" (Enter for none): ");
         String note = scanner.nextLine();
 
+        service.sameTransferToday(source.getId(), target.getId(), amount).ifPresent(t ->
+            System.out.println(Colors.red(String.format("You already sent %s to %s today, at %tR. Is this another one?",
+                Money.format(amount), target.getHolder(), t.getCreatedAt()))));
         // shows who's receiving it first, like banking apps do
         System.out.printf("Transfer %s from %s to %s? (y/N): ",
             Money.format(amount), source.getHolder(), target.getHolder());

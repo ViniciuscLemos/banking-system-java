@@ -242,6 +242,28 @@ class BankServiceTest {
     }
 
     @Test
+    void noticesTheSameTransferTwiceInADay() throws SQLException {
+        Account maria = service.openAccount("Maria", CPF_MARIA, Account.AccountType.CHECKING, money("500"));
+        Account joao = service.openAccount("João", CPF_JOAO, Account.AccountType.CHECKING, money("100"));
+        assertTrue(service.sameTransferToday(maria.getId(), joao.getId(), money("50")).isEmpty());
+
+        service.transfer(maria.getId(), joao.getId(), money("50"), "pizza");
+        // 50 and 50.00 are the same money, and the note doesn't have to match
+        assertTrue(service.sameTransferToday(maria.getId(), joao.getId(), money("50.00")).orElseThrow()
+            .getDescription().endsWith("pizza"));
+        // another amount or the other way around is a different transfer
+        assertTrue(service.sameTransferToday(maria.getId(), joao.getId(), money("50.01")).isEmpty());
+        assertTrue(service.sameTransferToday(joao.getId(), maria.getId(), money("50")).isEmpty());
+
+        // yesterday's doesn't count
+        try (java.sql.PreparedStatement ps = conn.prepareStatement("UPDATE transactions SET created_at = ?")) {
+            ps.setString(1, java.time.LocalDateTime.now().minusDays(1).toString());
+            ps.executeUpdate();
+        }
+        assertTrue(service.sameTransferToday(maria.getId(), joao.getId(), money("50")).isEmpty());
+    }
+
+    @Test
     void holderNameIsTidiedUp() {
         Account maria = service.openAccount("  Maria \t  da   Silva ", CPF_MARIA, Account.AccountType.CHECKING, money("0"));
         assertEquals("Maria da Silva", maria.getHolder());

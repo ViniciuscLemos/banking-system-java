@@ -211,6 +211,19 @@ public class BankService {
             .toList();
     }
 
+    /**
+     * The last transfer of this same amount to this same account today, if there was one.
+     * Paying the same thing twice is easy (the first one looked like it didn't go through),
+     * and getting it back depends on the other person.
+     */
+    public Optional<Transaction> sameTransferToday(String sourceId, String targetId, BigDecimal amount) {
+        // the statement comes newest first
+        return since(getStatement(sourceId), LocalDate.now().atStartOfDay()).stream()
+            .filter(t -> t.getType() == Transaction.TransactionType.TRANSFER_OUT)
+            .filter(t -> targetId.equals(t.getOtherAccountId()) && t.getAmount().compareTo(amount) == 0)
+            .findFirst();
+    }
+
     /** Only the lines from `from` on, for "the last N days" in the menu. */
     public static List<Transaction> since(List<Transaction> statement, LocalDateTime from) {
         return statement.stream().filter(t -> !t.getCreatedAt().isBefore(from)).toList();
