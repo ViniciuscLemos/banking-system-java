@@ -49,6 +49,7 @@ public class Main {
                     case "8" -> showBalanceOn();
                     case "9" -> renameHolder();
                     case "10" -> showQuietAccounts();
+                    case "11" -> paySeveral();
                     case "0" -> {
                         System.out.println("\nShutting down. Bye!");
                         running = false;
@@ -79,6 +80,7 @@ public class Main {
         System.out.println("8. Balance on a date");
         System.out.println("9. Fix the holder's name");
         System.out.println("10. Accounts with no movement");
+        System.out.println("11. Pay several people at once");
         System.out.println("0. Quit");
         System.out.print("\nChoose: ");
     }
@@ -185,6 +187,71 @@ public class Main {
             System.out.println("\nTransfer done!");
         } catch (RuntimeException e) {
             System.out.println(Colors.red("Error: " + e.getMessage()));
+        }
+    }
+
+    /** Salaries, or everyone's share of a trip: one list, one confirmation, all of it or nothing. */
+    private static void paySeveral() {
+        System.out.println("\n--- PAY SEVERAL PEOPLE ---");
+        Account source = readAccount("Source account (ID, CPF or name): ");
+        if (source == null) return;
+
+        List<Account> people = new java.util.ArrayList<>();
+        List<BankService.Payment> payments = new java.util.ArrayList<>();
+        BigDecimal last = null;
+        BigDecimal total = BigDecimal.ZERO;
+        while (true) {
+            System.out.print("Person " + (people.size() + 1) + " (ID, CPF or name, Enter to finish): ");
+            String text = scanner.nextLine().trim();
+            if (text.isEmpty()) break;
+            // a wrong line only loses that line, not the people typed before it
+            Account person = lookUp(text, List.of());
+            if (person == null) continue;
+            if (!person.isActive() || person.getId().equals(source.getId())
+                || people.stream().anyMatch(p -> p.getId().equals(person.getId()))) {
+                System.out.println(Colors.red(!person.isActive() ? "That account is closed."
+                    : person.getId().equals(source.getId()) ? "That's the account paying."
+                    : "Already in the list."));
+                continue;
+            }
+            System.out.print(last == null ? "Amount: $" : "Amount (Enter for " + Money.format(last) + " again): $");
+            String typed = scanner.nextLine();
+            BigDecimal amount = null;
+            try {
+                amount = typed.isBlank() ? last : Money.parse(typed);
+            } catch (NumberFormatException e) {
+                // said below, together with a blank first amount and a zero
+            }
+            if (amount == null || amount.signum() <= 0) {
+                System.out.println(Colors.red("Invalid amount: \"" + typed.trim() + "\". " + person.getHolder() + " wasn't added."));
+                continue;
+            }
+            people.add(person);
+            payments.add(new BankService.Payment(person.getId(), amount));
+            total = total.add(amount);
+            last = amount;
+        }
+        if (payments.isEmpty()) {
+            System.out.println("Nobody in the list. Cancelled.");
+            return;
+        }
+        System.out.print("Note for the statements, like \"salary\" (Enter for none): ");
+        String note = scanner.nextLine();
+
+        System.out.println();
+        for (int i = 0; i < people.size(); i++) {
+            System.out.printf("  %-24s %12s%n", people.get(i).getHolder(), Money.format(payments.get(i).amount()));
+        }
+        System.out.printf("Pay %s in total from %s? (y/N): ", Money.format(total), source.getHolder());
+        if (!scanner.nextLine().trim().equalsIgnoreCase("y")) {
+            System.out.println("Cancelled.");
+            return;
+        }
+        try {
+            service.payAll(source.getId(), payments, note);
+            System.out.println("\nDone! " + people.size() + (people.size() == 1 ? " person" : " people") + " paid.");
+        } catch (RuntimeException e) {
+            System.out.println(Colors.red("Error: " + e.getMessage() + ". Nobody was paid."));
         }
     }
 
@@ -429,7 +496,10 @@ public class Main {
     /** Same, but "1", "2"... picks from the accounts listed just before. */
     private static Account readAccount(String prompt, List<Account> numbered) {
         System.out.print(prompt);
-        String id = scanner.nextLine().trim();
+        return lookUp(scanner.nextLine().trim(), numbered);
+    }
+
+    private static Account lookUp(String id, List<Account> numbered) {
         Account account = null;
         if (id.matches("[1-9]") && Integer.parseInt(id) <= numbered.size()) {
             account = numbered.get(Integer.parseInt(id) - 1);

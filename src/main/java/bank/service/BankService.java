@@ -96,41 +96,71 @@ public class BankService {
 
     /** With a note ("rent", "pizza") that goes on both statement lines. */
     public void transfer(String sourceId, String targetId, BigDecimal amount, String note) {
+        payAll(sourceId, List.of(new Payment(targetId, amount)), note);
+    }
+
+    /** One person in a list to pay, and how much they get. */
+    public record Payment(String targetId, BigDecimal amount) {}
+
+    /**
+     * Pays several people from one account, all of them or nobody: with one closed account in
+     * the list or not enough money for the last one, nothing moves, so there's no working out
+     * later who got paid and who didn't. Each payment is a normal transfer on the statements,
+     * and together they count toward the daily limit.
+     */
+    public void payAll(String sourceId, List<Payment> payments, String note) {
+        if (payments.isEmpty()) {
+            throw new IllegalArgumentException("There's nobody to pay");
+        }
         String suffix = note == null || note.isBlank() ? "" : " - " + note.trim().replaceAll("\\s+", " ");
         if (suffix.length() > 63) {
             throw new IllegalArgumentException("The note can have at most 60 characters");
         }
-        if (sourceId.equals(targetId)) {
-            throw new IllegalArgumentException("Source and target accounts can't be the same");
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        BigDecimal total = BigDecimal.ZERO;
+        for (Payment p : payments) {
+            if (sourceId.equals(p.targetId())) {
+                throw new IllegalArgumentException("Source and target accounts can't be the same");
+            }
+            if (!seen.add(p.targetId())) {
+                throw new IllegalArgumentException("Account " + p.targetId() + " is in the list twice");
+            }
+            if (p.amount() != null) total = total.add(p.amount());  // Account.withdraw refuses a missing one
         }
 
         Account source = findOrThrow(sourceId);
-        Account target = findOrThrow(targetId);
-
-        if (!target.isActive()) {
-            throw new IllegalStateException("Target account is closed");
+        checkDailyLimit(source, total);
+        // checked on the total: going one by one, the error would show the balance left halfway
+        if (source.isActive() && total.compareTo(source.getBalance()) > 0) {
+            throw new IllegalStateException("Insufficient funds. Current balance: " + Money.format(source.getBalance()));
         }
 
-        checkDailyLimit(source, amount);
-        source.withdraw(amount);
-        target.deposit(amount);
-
         repo.inTransaction(() -> {
-            repo.updateAccount(source);
-            repo.updateAccount(target);
+            for (Payment p : payments) {
+                BigDecimal amount = p.amount();
+                Account target = findOrThrow(p.targetId());
+                if (!target.isActive()) {
+                    throw new IllegalStateException("Target account is closed"
+                        + (payments.size() > 1 ? ": " + target.getHolder() : ""));
+                }
+                source.withdraw(amount);
+                target.deposit(amount);
+                repo.updateAccount(source);
+                repo.updateAccount(target);
 
-            repo.saveTransaction(new Transaction(
-                source.getId(), target.getId(),
-                Transaction.TransactionType.TRANSFER_OUT,
-                amount, source.getBalance(),
-                "Transfer to " + target.getId() + " (" + target.getHolder() + ")" + suffix
-            ));
-            repo.saveTransaction(new Transaction(
-                target.getId(), source.getId(),
-                Transaction.TransactionType.TRANSFER_IN,
-                amount, target.getBalance(),
-                "Transfer from " + source.getId() + " (" + source.getHolder() + ")" + suffix
-            ));
+                repo.saveTransaction(new Transaction(
+                    source.getId(), target.getId(),
+                    Transaction.TransactionType.TRANSFER_OUT,
+                    amount, source.getBalance(),
+                    "Transfer to " + target.getId() + " (" + target.getHolder() + ")" + suffix
+                ));
+                repo.saveTransaction(new Transaction(
+                    target.getId(), source.getId(),
+                    Transaction.TransactionType.TRANSFER_IN,
+                    amount, target.getBalance(),
+                    "Transfer from " + source.getId() + " (" + source.getHolder() + ")" + suffix
+                ));
+            }
             return null;
         });
     }

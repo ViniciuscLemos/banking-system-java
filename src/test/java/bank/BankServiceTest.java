@@ -149,6 +149,52 @@ class BankServiceTest {
     }
 
     @Test
+    void paysSeveralPeopleAtOnceOrNobody() {
+        Account shop = service.openAccount("Shop", "12345678909", Account.AccountType.CHECKING, money("6000"));
+        Account maria = service.openAccount("Maria", CPF_MARIA, Account.AccountType.CHECKING, money("0"));
+        Account joao = service.openAccount("João", CPF_JOAO, Account.AccountType.CHECKING, money("0"));
+
+        service.payAll(shop.getId(), List.of(
+            new BankService.Payment(maria.getId(), money("1200.50")),
+            new BankService.Payment(joao.getId(), money("900"))), "salary");
+        assertEquals(money("3899.50"), service.findById(shop.getId()).orElseThrow().getBalance());
+        assertEquals(money("1200.50"), service.findById(maria.getId()).orElseThrow().getBalance());
+        List<Transaction> lines = service.getStatement(shop.getId());
+        assertEquals(3, lines.size());  // the opening deposit and one line per person
+        // newest first, each with the balance right after it
+        assertEquals(money("3899.50"), lines.get(0).getBalanceAfter());
+        assertEquals(money("4799.50"), lines.get(1).getBalanceAfter());
+        assertTrue(lines.get(0).getDescription().endsWith("(João) - salary"));
+
+        // each fits the daily limit alone, together they don't
+        List<BankService.Payment> tooMuch = List.of(
+            new BankService.Payment(maria.getId(), money("1500")),
+            new BankService.Payment(joao.getId(), money("1500")));
+        assertThrows(IllegalStateException.class, () -> service.payAll(shop.getId(), tooMuch, null));
+        // Maria could pay Joao, but not Joao and the shop
+        IllegalStateException broke = assertThrows(IllegalStateException.class, () -> service.payAll(maria.getId(), List.of(
+            new BankService.Payment(joao.getId(), money("1000")),
+            new BankService.Payment(shop.getId(), money("1000"))), null));
+        assertTrue(broke.getMessage().contains("$1,200.50"));
+        assertThrows(IllegalArgumentException.class, () -> service.payAll(shop.getId(), List.of(
+            new BankService.Payment(maria.getId(), money("1")),
+            new BankService.Payment(maria.getId(), money("1"))), null));
+        assertThrows(IllegalArgumentException.class, () -> service.payAll(shop.getId(), List.of(), null));
+
+        // the last one in the list is closed: the first doesn't get paid either
+        service.withdraw(joao.getId(), money("900"), null);
+        service.closeAccount(joao.getId());
+        IllegalStateException closed = assertThrows(IllegalStateException.class, () -> service.payAll(shop.getId(), List.of(
+            new BankService.Payment(maria.getId(), money("10")),
+            new BankService.Payment(joao.getId(), money("10"))), null));
+        assertTrue(closed.getMessage().contains("João"));
+        assertEquals(money("3899.50"), service.findById(shop.getId()).orElseThrow().getBalance());
+        assertEquals(money("1200.50"), service.findById(maria.getId()).orElseThrow().getBalance());
+        assertEquals(3, service.getStatement(shop.getId()).size());
+        assertEquals(1, service.getStatement(maria.getId()).size());
+    }
+
+    @Test
     void closingMovesTheBalanceToAnotherAccount() {
         Account maria = service.openAccount("Maria", CPF_MARIA, Account.AccountType.CHECKING, money("250.40"));
         Account joao = service.openAccount("João", CPF_JOAO, Account.AccountType.SAVINGS, money("10"));
