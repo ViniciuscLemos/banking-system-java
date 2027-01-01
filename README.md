@@ -37,6 +37,8 @@ Wherever it asks for the account you can type the ID, the CPF (with or without t
 
 "Pay several people at once" is for salaries or everyone's share of a trip: type the people one by one (Enter repeats the last amount), check the list with the total and confirm once. Either everybody gets paid or nobody does. If the money doesn't cover the whole list, it goes over the daily limit or one of the accounts was closed, nothing moves, so there's no half-paid list to sort out later.
 
+"Return a transfer" sends money back to whoever sent it: pick one of the last transfers received, all of it or a part. There's no account to type, so it can't go to a third person, and it never returns more than what came in, counting what was already sent back. It shows on both statements as a transfer with the code of the original one, and counts toward the daily limit.
+
 "Balance on a date" answers how much the account had at the end of a given day (`2026-12-01` or `01/12/2026`), from the balance after the last line up to then, and how much it changed since. Useful when the month doesn't add up or a bill comes back.
 
 "Fix the holder's name" is for the typo made when the account was opened, or a name that changed after a marriage. The same rules as opening (no blank name, extra spaces taken out), only for open accounts, and the statement lines already written keep the name they had, like a printed statement would.

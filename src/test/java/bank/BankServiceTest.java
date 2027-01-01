@@ -310,6 +310,52 @@ class BankServiceTest {
     }
 
     @Test
+    void returnsAReceivedTransfer() {
+        Account maria = service.openAccount("Maria", CPF_MARIA, Account.AccountType.CHECKING, money("500"));
+        Account joao = service.openAccount("João", CPF_JOAO, Account.AccountType.CHECKING, money("100"));
+        assertTrue(service.returnable(joao.getId(), 10).isEmpty());  // the opening deposit isn't a transfer
+
+        service.transfer(maria.getId(), joao.getId(), money("80"), "rent");
+        service.transfer(maria.getId(), joao.getId(), money("80"), "rent");
+        List<BankService.Returnable> received = service.returnable(joao.getId(), 10);
+        assertEquals(2, received.size());
+        String second = received.get(0).received().getId();
+
+        // part of it first: only the rest is left, and the other transfer isn't touched
+        service.returnTransfer(joao.getId(), second, money("30"));
+        received = service.returnable(joao.getId(), 10);
+        assertEquals(List.of(money("50.00"), money("80.00")), received.stream().map(BankService.Returnable::left).toList());
+        IllegalStateException tooMuch = assertThrows(IllegalStateException.class,
+            () -> service.returnTransfer(joao.getId(), second, money("50.01")));
+        assertTrue(tooMuch.getMessage().contains("$50.00"));
+
+        service.returnTransfer(joao.getId(), second, money("50"));
+        assertEquals(1, service.returnable(joao.getId(), 10).size());
+        assertThrows(IllegalStateException.class, () -> service.returnTransfer(joao.getId(), second, money("1")));
+        assertEquals(money("420.00"), service.findById(maria.getId()).orElseThrow().getBalance());
+        assertEquals(money("180.00"), service.findById(joao.getId()).orElseThrow().getBalance());
+
+        // what Maria got back is not offered for returning again, and it was never hers to return
+        assertTrue(service.returnable(maria.getId(), 10).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> service.returnTransfer(maria.getId(), second, money("1")));
+        assertThrows(IllegalArgumentException.class,
+            () -> service.returnTransfer(joao.getId(), service.returnable(joao.getId(), 1).get(0).received().getId(), money("0")));
+    }
+
+    @Test
+    void cantReturnToAClosedAccount() {
+        Account maria = service.openAccount("Maria", CPF_MARIA, Account.AccountType.CHECKING, money("80"));
+        Account joao = service.openAccount("João", CPF_JOAO, Account.AccountType.CHECKING, money("0"));
+        service.transfer(maria.getId(), joao.getId(), money("80"));
+        String received = service.returnable(joao.getId(), 10).get(0).received().getId();
+        service.closeAccount(maria.getId());
+
+        assertTrue(service.returnable(joao.getId(), 10).isEmpty());
+        assertThrows(IllegalStateException.class, () -> service.returnTransfer(joao.getId(), received, money("80")));
+        assertEquals(money("80.00"), service.findById(joao.getId()).orElseThrow().getBalance());
+    }
+
+    @Test
     void holderNameIsTidiedUp() {
         Account maria = service.openAccount("  Maria \t  da   Silva ", CPF_MARIA, Account.AccountType.CHECKING, money("0"));
         assertEquals("Maria da Silva", maria.getHolder());

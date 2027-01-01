@@ -50,6 +50,7 @@ public class Main {
                     case "9" -> renameHolder();
                     case "10" -> showQuietAccounts();
                     case "11" -> paySeveral();
+                    case "12" -> returnTransfer();
                     case "0" -> {
                         System.out.println("\nShutting down. Bye!");
                         running = false;
@@ -81,6 +82,7 @@ public class Main {
         System.out.println("9. Fix the holder's name");
         System.out.println("10. Accounts with no movement");
         System.out.println("11. Pay several people at once");
+        System.out.println("12. Return a transfer");
         System.out.println("0. Quit");
         System.out.print("\nChoose: ");
     }
@@ -252,6 +254,59 @@ public class Main {
             System.out.println("\nDone! " + people.size() + (people.size() == 1 ? " person" : " people") + " paid.");
         } catch (RuntimeException e) {
             System.out.println(Colors.red("Error: " + e.getMessage() + ". Nobody was paid."));
+        }
+    }
+
+    /** The money came from the wrong person, or it was too much: back to whoever sent it. */
+    private static void returnTransfer() {
+        System.out.println("\n--- RETURN A TRANSFER ---");
+        Account account = readAccount("Account that received it (ID, CPF or name): ");
+        if (account == null) return;
+        List<BankService.Returnable> received = service.returnable(account.getId(), 10);
+        if (received.isEmpty()) {
+            System.out.println("No transfer to return.");
+            return;
+        }
+        System.out.println("Received lately:");
+        for (int i = 0; i < received.size(); i++) {
+            Transaction t = received.get(i).received();
+            BigDecimal left = received.get(i).left();
+            System.out.printf("  %d) %tF  %12s  %s%s%n", i + 1, t.getCreatedAt(), Money.format(t.getAmount()),
+                t.getDescription(), left.compareTo(t.getAmount()) < 0 ? "  (" + Money.format(left) + " left to return)" : "");
+        }
+        System.out.print("Which one? (Enter to cancel): ");
+        String typed = scanner.nextLine().trim();
+        if (typed.isEmpty()) {
+            System.out.println("Cancelled.");
+            return;
+        }
+        BankService.Returnable chosen;
+        try {
+            chosen = received.get(Integer.parseInt(typed) - 1);
+        } catch (NumberFormatException | IndexOutOfBoundsException e) {
+            System.out.println(Colors.red("Type a number from 1 to " + received.size() + ". Cancelled."));
+            return;
+        }
+        System.out.print("Amount (Enter for " + Money.format(chosen.left()) + "): $");
+        String amountText = scanner.nextLine();
+        BigDecimal amount;
+        try {
+            amount = amountText.isBlank() ? chosen.left() : Money.parse(amountText);
+        } catch (NumberFormatException e) {
+            System.out.println(Colors.red("Invalid amount: \"" + amountText.trim() + "\". Cancelled."));
+            return;
+        }
+        String sender = service.findById(chosen.received().getOtherAccountId()).map(Account::getHolder).orElse("?");
+        System.out.printf("Return %s to %s? (y/N): ", Money.format(amount), sender);
+        if (!scanner.nextLine().trim().equalsIgnoreCase("y")) {
+            System.out.println("Cancelled.");
+            return;
+        }
+        try {
+            service.returnTransfer(account.getId(), chosen.received().getId(), amount);
+            System.out.println("\nReturned!");
+        } catch (RuntimeException e) {
+            System.out.println(Colors.red("Error: " + e.getMessage()));
         }
     }
 

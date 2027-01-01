@@ -165,6 +165,57 @@ public class BankService {
         });
     }
 
+    // goes in the description of a return, so the next one knows what was already sent back
+    private static final String RETURN_NOTE = "return of ";
+
+    /** A transfer that came in, and how much of it can still go back. */
+    public record Returnable(Transaction received, BigDecimal left) {}
+
+    /**
+     * The transfers this account got and hasn't fully returned, newest first. Returns
+     * themselves are left out: sending a refund back again is just a new transfer.
+     */
+    public List<Returnable> returnable(String accountId, int limit) {
+        List<Transaction> statement = getStatement(accountId);
+        return statement.stream()
+            .filter(t -> t.getType() == Transaction.TransactionType.TRANSFER_IN && t.getOtherAccountId() != null)
+            .filter(t -> !t.getDescription().contains(" - " + RETURN_NOTE + "TXN-"))
+            .map(t -> new Returnable(t, t.getAmount().subtract(alreadyReturned(statement, t))))
+            .filter(r -> r.left().signum() > 0)
+            .filter(r -> findById(r.received().getOtherAccountId()).filter(Account::isActive).isPresent())
+            .limit(limit)
+            .toList();
+    }
+
+    private static BigDecimal alreadyReturned(List<Transaction> statement, Transaction received) {
+        return statement.stream()
+            .filter(t -> t.getType() == Transaction.TransactionType.TRANSFER_OUT)
+            .filter(t -> received.getOtherAccountId().equals(t.getOtherAccountId()))
+            .filter(t -> t.getDescription().endsWith(" - " + RETURN_NOTE + received.getId()))
+            .map(Transaction::getAmount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /**
+     * Sends a received transfer back to whoever sent it, all of it or a part. Never more than
+     * what came in, counting earlier returns, and the other account comes from the transfer
+     * itself, so there's no ID to type wrong. On the statements it's a normal transfer.
+     */
+    public void returnTransfer(String accountId, String transactionId, BigDecimal amount) {
+        List<Transaction> statement = getStatement(accountId);
+        Transaction received = statement.stream()
+            .filter(t -> t.getId().equals(transactionId) && t.getType() == Transaction.TransactionType.TRANSFER_IN)
+            .findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("This account didn't receive that transfer"));
+        BigDecimal left = received.getAmount().subtract(alreadyReturned(statement, received));
+        if (amount != null && amount.compareTo(left) > 0) {
+            throw new IllegalStateException(left.signum() == 0
+                ? "This transfer was already returned"
+                : "Only " + Money.format(left) + " of this transfer can still be returned");
+        }
+        transfer(accountId, received.getOtherAccountId(), amount, RETURN_NOTE + received.getId());
+    }
+
     /**
      * Fixes the holder's name: a typo when the account was opened, or a name that changed
      * (after a marriage, for example). The same rules as when opening. Statement lines
